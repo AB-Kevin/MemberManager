@@ -39,7 +39,9 @@ window.Pages.import = {
   navAs: "contacts",
   async render(container) {
     const gf = await window.api.getGfSettings();
-    const signupReady = !!(gf.siteUrl && gf.formId);
+    // While AB Apps sets the website, this computer's own address is blank.
+    const signupSite = gf.shared?.siteUrl || gf.siteUrl;
+    const signupReady = !!(signupSite && gf.formId);
     const others = await window.api.migrationSources().catch(() => ({}));
     let fundTrackInfo = await window.api.fundTrackStatus().catch(() => null);
     const initialMode = window.__importMode === "org" ? "org" : "person";
@@ -69,7 +71,7 @@ window.Pages.import = {
             signupReady
               ? `<button class="btn" id="signup-btn" type="button">Get new signups</button>
                  <label class="check-label" style="margin-top:8px"><input type="checkbox" id="include-imported" /> Include signups already imported</label>
-                 <p class="hint">From "${escapeHtml(gf.formTitle || `form ${gf.formId}`)}" on ${escapeHtml(gf.siteUrl)}.
+                 <p class="hint">From "${escapeHtml(gf.formTitle || `form ${gf.formId}`)}" on ${escapeHtml(signupSite)}.
                    ${gf.lastImportedEntryId ? "Only signups since the last import, unless you tick the box." : "Nothing imported from it yet."}</p>`
               : `<p class="hint">Connect the Gravity Forms signup form in <a href="#" id="gf-settings-link">Settings</a> first.</p>`
           }
