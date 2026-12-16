@@ -8,9 +8,9 @@ A desktop app that keeps the office's member list in one place: everyone the off
 - **Near ZIP**: how many members live within 10 to 100 miles of a ZIP code. Counts only, so it can be shared.
 - **Map**: a heat map of where members live, on a street map, by household or by person.
 - **Cards**: member cards for the card printer, designed on an SVG of the preprinted card, front and back.
-- **Fields**: the office's own fields, such as Committee, Over 65, Joined or District, for each person, each household or each organization. Add one in a few seconds from **Add field…** on the Members page, or from the **Fields** page.
+- **Fields**: the office's own fields, such as Committee, Over 65, Joined or District, for each person, each address or each organization. Add one in a few seconds from **Add field…** on the Members page, or from the **Fields** page.
 - **Import**: FundTrack's weekly exports (everyone in every household), a spreadsheet, new signups from the website's Gravity Forms signup form, or FormTracker's contacts. Any spreadsheet column can go into a field, or become a new one.
-- **Duplicates**: people, households and churches that might be the same, to merge or keep apart.
+- **Duplicates**: people, addresses and churches that might be the same, to merge or keep apart.
 - **Newsletters…**: the newsletters and magazines, and who gets each by email or by mail.
 
 It grew out of SendNewsletters' mailing list and works the same way, so anyone who has used that list already knows this one. Find, Lists and Near ZIP do what the office's Member Finder does, apart from its billing pages (contribution invoices, medical bills and overdue accounts), which MemberManager leaves to FundTrack: it never keeps claims or health information.
@@ -23,7 +23,7 @@ It grew out of SendNewsletters' mailing list and works the same way, so anyone w
 - **Everyone in each household** joins it. Only the head has the Member ID, so FormTracker still gets one contact per household. The first time, people already on the list are matched by name within their household; after that, by their FundTrack id. Names already on the list aren't changed.
 - **A household is a member's account.** Two accounts can share a mailing address (a married son's family on his parents' farm), which still gets one bundle of each newsletter. So MemberGroups' columns that go into person fields (**Social Security Exempt**, say) go on each account's head, not on the shared address, and Find, Lists and Near ZIP show FundTrack's accounts as households.
 - **Churches** get their contacts, and an Attention line, email and address where those are blank. A church FundTrack has twice is used once.
-- **Fields are filled by the columns' headings.** A column goes into your field with the same name, ignoring case, spaces and punctuation (`BirthDate` fills **Birth date**): from MemberGroups onto the head (person fields) or their address (household fields), from MemberIndividuals onto each person, from MemberOrganizations onto the church. Under **Remap fields** in the preview, any column can be sent to another field, or none; those choices are kept for next time. The import makes no fields of its own, and the preview lists the fields no column fills and any values that don't fit their field ("In Process" in a Yes / No field).
+- **Fields are filled by the columns' headings.** A column goes into your field with the same name, ignoring case, spaces and punctuation (`BirthDate` fills **Birth date**): from MemberGroups onto the head (person fields) or their address (address fields), from MemberIndividuals onto each person, from MemberOrganizations onto the church. Under **Remap fields** in the preview, any column can be sent to another field, or none; those choices are kept for next time. The import makes no fields of its own, and the preview lists the fields no column fills and any values that don't fit their field ("In Process" in a Yes / No field).
 - FundTrack's other columns are kept as **FundTrack details**, shown on Find's cards and offered on Lists. Identity, health and case columns (Social Security, pre-existing conditions, case IDs and the like) and FundTrack's own bookkeeping are never kept (`lib/fundTrack.js`, `lib/sensitiveColumns.js`).
 - Exports saved on different days don't quite line up, and the preview says so. Export every table on the same day.
 
@@ -32,14 +32,15 @@ It grew out of SendNewsletters' mailing list and works the same way, so anyone w
 Type part of a name (any member of a household), a phone number (any format, or just its last 4 digits), an email, a birth date, a Member ID, a church, a city or a ZIP. Every word has to match, in any order, and names count most. **Households**, **People** and **Churches** narrow the results, as do a plan and **Include inactive**. Open a result for its card:
 
 - **A household** has its phone, email and address (each with **Copy**), church, plan and status; everyone in it with their role, birth date and age; the newsletters it gets; its fields and FundTrack details; and any other account at the same address.
-- **A person** has their birth date and age, role, gender, household, church, newsletters and fields. A birth date that can't be right (a year like 1011) gets no age and a **Check** mark.
+- **A person** has their birth date and age, role, gender, household, whose Member ID they're **covered under**, church, newsletters and fields. A birth date that can't be right (a year like 1011) gets no age and a **Check** mark.
+- **Needs own Member ID** marks someone who should have an account of their own by their plan's age but is still covered under another's Member ID (see **Households and addresses**, below), on their card and in their household's list.
 - **A church** has its code, type, denomination, contacts, every household in it, and **Print household list** (choose "Microsoft Print to PDF" to save it as a PDF).
 
 Names on a card open their own card; **Back** or **Esc** returns. Keys: `/` search, `1`–`4` the tabs, `↓` or `j`/`k` to move, **Enter** to open. **Show on Members page** opens the spreadsheet at that person or church.
 
 ## Lists
 
-Pick **People**, **Households** or **Churches**, then add conditions on any field: the built-in ones, **Age**, **Birth month**, **Children in household**, **Oldest member's age**, which newsletters each gets, your own fields, FundTrack's details, and **Miles from** a ZIP code you type in. Tests depend on the field: contains, is, starts with, at least, at most, between, before, after, in month, in year, is blank. Match **all** or **any** condition, open **Columns** to choose what's shown, and click a column heading to sort. **Save as spreadsheet…** (Excel or CSV), **Print**, or **Save list as…** to keep it under **Start from** for everyone, where the ready-made lists are too: 65 and over, under 18, birthdays this month, heads of household, a household mailing list, households with no email or no phone, and church contacts. A saved list runs on the list as it is when it's opened. Click a row to open its card on Find.
+Pick **People**, **Households** or **Churches**, then add conditions on any field: the built-in ones, **Age**, **Birth month**, **Children in household**, **Oldest member's age**, **Covered under (Member ID)**, **Needs their own Member ID**, which newsletters each gets, your own fields, FundTrack's details, and **Miles from** a ZIP code you type in. Tests depend on the field: contains, is, starts with, at least, at most, between, before, after, in month, in year, is blank. Match **all** or **any** condition, open **Columns** to choose what's shown, and click a column heading to sort. **Save as spreadsheet…** (Excel or CSV), **Print**, or **Save list as…** to keep it under **Start from** for everyone, where the ready-made lists are too: 65 and over, under 18, birthdays this month, heads of household, those who need their own Member ID, a household mailing list, households with no email or no phone, and church contacts. A saved list runs on the list as it is when it's opened. Click a row to open its card on Find.
 
 ## Near ZIP
 
@@ -70,10 +71,21 @@ The **Cards** page designs member cards for the card printer (the office's IDP S
 ## Who's on it
 
 - **People** have a name, an email address, an organization (their church), and which newsletters they get by email. A member household's head also has its **Member ID** (the membership software's GroupCode) and **Status** (Active or Inactive).
-- **Households** are an address shared by everyone who lives there, which newsletters it gets by mail, and how many copies.
+- **Addresses** are shared by everyone who lives there, with which newsletters they get by mail and how many copies. (The files call them households: `households.json`.)
 - **Organizations** have a church's name, address, an **Attention** line, an email address, and which newsletters it gets as a batch for its members.
 
-Members and non-members are on one list: a newsletter signup is a person without a Member ID. On the Members page, **Show** narrows the list to members, active members, inactive members, or people who aren't members.
+Members and non-members are on one list: a newsletter signup is a person without a Member ID. On the Members page, **Show** narrows the list to members, active members, inactive members, people who aren't members, people sharing an address, or those who need their own Member ID.
+
+### Households and addresses
+
+MemberManager uses two words, as FundTrack and SendNewsletters each need:
+
+- **A household** is a Member ID and everyone it covers, as in FundTrack: its head, the spouse, and the children under the plan's age. Find, Lists, Near ZIP, Map and Cards count households.
+- **An address** is where people live and get mail. Everyone there shares one bundle of each newsletter, which is what SendNewsletters uses. Two households can share an address (a married son's family on his parents' farm).
+
+On the Members page, everyone at an address is together, with the address, Mail and Copies drawn once across them. Within an address, each household's people are together, its head first, then the spouse, then the children oldest first, with a solid line between households. **Covered under** shows, on everyone but the head, the Member ID they're covered under.
+
+**Each plan covers children up to an age**: at 19 on the Medical Aid & Alms Plan (MAAP) and 18 on Amish Mennonite Church Aid (AMCA), a child should have a Member ID of their own. Someone covered under another's Member ID who isn't the spouse and is that age or older is flagged: a red **Covered under** cell on the Members page, **Needs own Member ID** on Find, and the **Need their own Member ID** list on Lists. It's a check for FundTrack, where accounts are made; MemberManager doesn't change anyone's account. The ages are in `lib/memberAccounts.js`, and a plan without one there isn't checked. Someone with no birth date isn't checked either.
 
 ## Fields
 
@@ -82,7 +94,7 @@ A field belongs to one level:
 | For | Shown | Examples |
 | --- | --- | --- |
 | Each person | on their own row | Phone, Birthdate, Committee |
-| Each household | once across everyone at the address, like the address | Over 65, Plan, District |
+| Each address | once across everyone at the address, like the address | Over 65, District |
 | Each organization | on the Organizations tab | District, Contact phone |
 
 There are five kinds:
@@ -107,7 +119,7 @@ There are five kinds:
 
 MemberManager keeps the list in its `MemberManager` subfolder of the AB Apps folder, where FormTracker and SendNewsletters find it. Install it from AB Apps and sign in there.
 
-1. **Bring in SendNewsletters' list.** On **Settings**, **Bring in SendNewsletters' list** copies SendNewsletters' people, households, organizations, newsletters and duplicate decisions as they are, with the same record ids, so SendNewsletters' past mailings still point at the right people.
+1. **Bring in SendNewsletters' list.** On **Settings**, **Bring in SendNewsletters' list** copies SendNewsletters' people, addresses (households), organizations, newsletters and duplicate decisions as they are, with the same record ids, so SendNewsletters' past mailings still point at the right people.
    - It's only offered while the member list is empty, and only on the host computer.
    - Open SendNewsletters on its host first, so everyone's latest changes are saved in its files.
    - SendNewsletters' own files aren't changed.
@@ -194,6 +206,7 @@ The release appears as `MemberManager-Setup-X.Y.Z.exe` with its `.blockmap` and 
 - `lib/listImport.js`, `lib/membership.js`, `lib/matching.js`, `lib/duplicates.js`: imports, the membership export's set-up, name and address comparison, and finding duplicates.
 - `lib/sensitiveColumns.js`: the identity and health columns that are never kept.
 - `lib/fundTrack.js`: FundTrack's exports: finding them, everyone in each household, the churches.
+- `lib/memberAccounts.js`: member accounts, and each plan's age for a Member ID of one's own (shared with the window).
 - `lib/memberModel.js`, `lib/search.js`, `lib/lists.js`, `lib/nearZip.js` (with `zip-locations.txt`): Find, Lists and Near ZIP.
 - `lib/cards.js`: member card designs, their fields' values and the printable cards; `renderer/pages/cards.js` is the designer and `renderer/cardPrint.js` the print panel on Find and Lists.
 - `lib/team.js`: sharing a data folder between computers.

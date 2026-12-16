@@ -11,9 +11,9 @@ function migrationPanel(sources) {
     return `<p class="hint" style="margin-top:0">SendNewsletters' list can only be brought into an empty list. To add more people, use <a href="#" data-go="import">Import</a>.</p>`;
   }
   const sn = sources.sendNewsletters;
-  const counts = (x) => `${plural(x.people, "person", "people")}, ${plural(x.households, "household")} and ${plural(x.orgs, "organization")}`;
+  const counts = (x) => `${plural(x.people, "person", "people")}, ${plural(x.households, "address", "addresses")} and ${plural(x.orgs, "organization")}`;
   return `
-    <p class="hint" style="margin-top:0">Start the member list from SendNewsletters' mailing list: everyone on it, their households and organizations, and who gets which newsletter,
+    <p class="hint" style="margin-top:0">Start the member list from SendNewsletters' mailing list: everyone on it, their addresses and organizations, and who gets which newsletter,
       with the same records, so SendNewsletters' past mailings still point at the right people. Open SendNewsletters on its host computer first so everyone's
       latest changes are in it. SendNewsletters' own files aren't changed.</p>
     ${
@@ -162,7 +162,7 @@ window.Pages.settings = {
       try {
         const result = await window.api.copySendNewsletters(folder);
         if (!result.changed) return;
-        toast(`Brought in ${plural(result.people, "person", "people")}, ${plural(result.households, "household")} and ${plural(result.orgs, "organization")}.`);
+        toast(`Brought in ${plural(result.people, "person", "people")}, ${plural(result.households, "address", "addresses")} and ${plural(result.orgs, "organization")}.`);
         navigate("contacts");
       } catch (err) {
         toast(err.message, true);

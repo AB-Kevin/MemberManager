@@ -67,12 +67,12 @@ window.Pages.fields = {
     const typeLabel = (type) => F.TYPES.find((t) => t.value === type)?.label || type;
     const LEVEL_TEXT = {
       contact: "Each person's own — a phone number, a birthdate, a committee.",
-      household: "Shared by everyone at one address, like the address itself — Over 65, a plan, a district.",
+      household: "Shared by everyone at one address, like the address itself — Over 65, a district.",
       org: "Each church or organization's own — a district, a contact phone.",
     };
 
     const filledText = (level, n) =>
-      plural(n, level === "contact" ? "person" : level === "household" ? "household" : "organization", level === "contact" ? "people" : undefined);
+      plural(n, level === "contact" ? "person" : level === "household" ? "address" : "organization", level === "contact" ? "people" : undefined);
 
     function section(level) {
       const mine = fields.filter((f) => f.appliesTo === level.value);
@@ -83,7 +83,7 @@ window.Pages.fields = {
               <td>${escapeHtml(d.label)}${d.note ? `<div class="hint">${escapeHtml(d.note)}</div>` : ""}</td>
               <td>${escapeHtml(d.kind)}</td>
               <td class="hint">${filledText(level.value, builtInUsage[level.value][d.key])}</td>
-              <td class="field-actions hint" title="Every ${escapeHtml(level.label.toLowerCase())} has this field; it can't be renamed or removed">Built in</td>
+              <td class="field-actions hint" title="Every ${escapeHtml(level.value === "household" ? "address" : level.label.toLowerCase())} has this field; it can't be renamed or removed">Built in</td>
             </tr>`
         )
         .join("");
@@ -103,21 +103,21 @@ window.Pages.fields = {
                       <td class="field-actions">
                         <button class="btn secondary" data-move="-1" type="button" ${i === 0 ? "disabled" : ""} title="Move its column left">↑</button>
                         <button class="btn secondary" data-move="1" type="button" ${i === mine.length - 1 ? "disabled" : ""} title="Move its column right">↓</button>
-                        ${level.value === "household" ? `<button class="btn secondary" data-to-people type="button" title="Give everyone in each household their own copy of its value">Make it a person field…</button>` : ""}
+                        ${level.value === "household" ? `<button class="btn secondary" data-to-people type="button" title="Give everyone at each address their own copy of its value">Make it a person field…</button>` : ""}
                         <button class="btn danger" data-remove type="button" ${canRemove ? "" : 'disabled title="Only a manager can remove a field"'}>Remove…</button>
                       </td>
                     </tr>`
                     )
                     .join("")}</tbody>
           </table>
-          ${mine.length ? "" : `<p class="hint">No ${escapeHtml(level.label.toLowerCase())} fields of your own yet.</p>`}
+          ${mine.length ? "" : `<p class="hint">No ${escapeHtml(level.value === "household" ? "address" : level.label.toLowerCase())} fields of your own yet.</p>`}
         </div>`;
     }
 
     function render() {
       container.innerHTML = `
         <h1>Fields</h1>
-        <p class="subtitle">Every field a person, household and organization has. The built-in ones — name, email, address, Member ID and so on — are always there;
+        <p class="subtitle">Every field a person, address and organization has. The built-in ones — name, email, address, Member ID and so on — are always there;
           your own come after them. Each is a column on the Members page, filled in there by typing or pasting, or by an import (a column headed with a field's
           name goes into it). FormTracker and SendNewsletters see them too.</p>
         <div class="panel">
@@ -201,14 +201,14 @@ window.Pages.fields = {
           const everyone = F.householdToPeople(id, households, contacts);
           const members = F.householdToPeople(id, households, contacts, { onlyMembers: true });
           const choice = await window.api.choose(
-            `Make ${field.label} a field of each person's own, instead of the household's?`,
-            "Only this field moves; the other household fields stay as they are. Who should get their household's value?" +
-              `\n\n• Everyone in the household: ${plural(everyone.people.size, "person", "people")}.` +
+            `Make ${field.label} a field of each person's own, instead of the address's?`,
+            "Only this field moves; the other address fields stay as they are. Who should get their address's value?" +
+              `\n\n• Everyone at the address: ${plural(everyone.people.size, "person", "people")}.` +
               `\n• Only people with a Member ID (each account's head, where the FundTrack import puts an account's own fields): ${plural(members.people.size, "person", "people")}; everyone else's is left blank.` +
-              "\n\nAfter that, changing one person's leaves the others' as they are. A household with no one to give it to loses its value." +
-              " Saved lists of people and person cards that use it keep it; lists and cards of households lose it. A FormTracker or SendNewsletters template or filter that reads it from the household will find it blank." +
+              "\n\nAfter that, changing one person's leaves the others' as they are. An address with no one to give it to loses its value." +
+              " Saved lists of people and person cards that use it keep it; lists and cards of households lose it. A FormTracker or SendNewsletters template or filter that reads it from the address (household) record will find it blank." +
               "\n\nThere's no button to move it back.",
-            ["Everyone in the household", "Only people with a Member ID"]
+            ["Everyone at the address", "Only people with a Member ID"]
           );
           if (choice < 0) return;
           try {

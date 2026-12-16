@@ -12,7 +12,12 @@
 // Each newsletter has its own columns. On the People tab, Email is each
 // person's own; Mail and Copies belong to their household (everyone at the
 // same address), drawn once across the household's rows, so the address gets
-// one bundle. On the Organizations tab, Mail and Copies are a church's batch
+// one bundle. Two member accounts can share an address (a married son's
+// family on his parents' farm): within an address, each account's people are
+// together, its head first, with a line between accounts, and everyone
+// covered under a head's Member ID shows it under "Covered under". Someone
+// past their plan's age for that (lib/memberAccounts.js) is flagged there.
+// On the Organizations tab, Mail and Copies are a church's batch
 // for its members. A person whose organization gets a newsletter as a batch
 // is "covered" for it: those cells are hatched, and they don't need their
 // own copy -- though they can have one.
@@ -111,6 +116,33 @@ window.Pages.contacts = {
     const membersOfHousehold = (householdId) => contacts.filter((c) => c.householdId === householdId);
     const pubName = (id) => publications.find((p) => p.id === id)?.name || "";
 
+    // ---- member accounts ----
+
+    // A FundTrack account is everyone with the same fundTrackGroupId; its
+    // head is the one with the Member ID (as on Find). Worked out again each
+    // time the rows are, since a Member ID can be typed in.
+    const A = window.MemberAccounts;
+    const ROLE_ORDER = (role) => (/head/i.test(role) ? 0 : A.isSpouse(role) ? 1 : /child|son|daughter/i.test(role) ? 2 : 3);
+    const contactField = (label) => fieldDefs.find((f) => f.appliesTo === "contact" && f.label.toLowerCase() === label) || null;
+    const fieldText = (c, field) => (field ? String(c?.fields?.[field.id] ?? "").trim() : "");
+    let accountHeads = new Map();
+    function findAccountHeads() {
+      const roleField = contactField("role");
+      const members = new Map();
+      for (const c of contacts) if (c.fundTrackGroupId) (members.get(c.fundTrackGroupId) || members.set(c.fundTrackGroupId, []).get(c.fundTrackGroupId)).push(c);
+      accountHeads = new Map([...members].map(([id, list]) => [id, list.find((c) => c.memberId) || list.find((c) => /head/i.test(fieldText(c, roleField))) || list[0]]));
+    }
+    const accountHead = (c) => (c?.fundTrackGroupId ? accountHeads.get(c.fundTrackGroupId) || null : null);
+    /** The Member ID that covers someone who isn't their account's head, or "". */
+    const coveredUnder = (c) => (c?.fundTrackGroupId && !c.memberId ? accountHead(c)?.memberId || "" : "");
+    /** Why someone should have a Member ID of their own, or "" (lib/memberAccounts.js). */
+    function ownIdReason(c) {
+      if (!c?.fundTrackGroupId || c.memberId) return "";
+      const birth = fieldText(c, contactField("birth date"));
+      return A.ownIdReason({ inAccount: true, memberId: c.memberId, role: fieldText(c, contactField("role")), age: A.ageOn(birth), plan: fieldText(accountHead(c), contactField("plan")) });
+    }
+    findAccountHeads();
+
     // On the Organizations tab, a member listed under their organization is
     // a row of its own, with an id that can't be mistaken for the
     // organization's.
@@ -194,7 +226,15 @@ window.Pages.contacts = {
         ...publicationColumns(false),
         { key: "email", label: "Email address", width: 220 },
         ...ADDRESS_COLUMNS.map((c) => ({ ...c, group: true })),
-        { key: "memberId", label: "Member ID", width: 110, title: "The membership software's Member ID (GroupCode), on the household's head; imports match on it" },
+        { key: "memberId", label: "Member ID", width: 110, title: "The membership software's Member ID (GroupCode), on the account's head; imports match on it" },
+        {
+          key: "coveredUnder",
+          label: "Covered under",
+          width: 130,
+          readOnly: true,
+          title: "The Member ID this person is covered under: their account head's, as in FundTrack",
+          readOnlyMessage: "Covered under is the Member ID of the head of their account in FundTrack. It changes when FundTrack's exports are imported again.",
+        },
         { key: "memberStatus", label: "Status", width: 90, type: "choice", title: "Active or Inactive, from the membership export" },
         ...fieldColumns("contact"),
         ...fieldColumns("household"),
@@ -227,6 +267,10 @@ window.Pages.contacts = {
       }
       if (col.key === "orgName") return { value: c._pendingOrgName ?? orgOf(c)?.name ?? "" };
       if (["name", "memberId", "memberStatus", "sourceBatch"].includes(col.key)) return { value: c[col.key] || "" };
+      if (col.key === "coveredUnder") {
+        const reason = ownIdReason(c);
+        return { value: coveredUnder(c), problem: reason ? `Needs a Member ID of their own: ${reason}` : "" };
+      }
       if (col.key === "email") return { value: c.email, problem: personProblems(c).email };
       return { value: h?.[col.key] || "", problem: col.key === "addressLine1" ? personProblems(c).addressLine1 : "" };
     }
@@ -285,11 +329,12 @@ window.Pages.contacts = {
       return `<option value="all">Everyone</option>${pubGroups(false)}
         <optgroup label="Other">
           <option value="none">Getting nothing</option>
-          <option value="households">Households of 2 or more</option>
+          <option value="households">Sharing an address</option>
           <option value="members">Members (with a Member ID)</option>
           <option value="active">Active members</option>
           <option value="inactive">Inactive members</option>
           <option value="nonmembers">Not members</option>
+          <option value="ownid">Need their own Member ID (by the plan's age)</option>
           <option value="double">Own copy of something their organization also gets</option>
           <option value="problems">Needs attention</option>
         </optgroup>`;
@@ -311,6 +356,7 @@ window.Pages.contacts = {
       if (show === "active") return !!c.memberId && c.memberStatus !== "Inactive";
       if (show === "inactive") return c.memberStatus === "Inactive";
       if (show === "nonmembers") return !c.memberId;
+      if (show === "ownid") return !!ownIdReason(c);
       if (show === "double") return publications.some((p) => covered(c, p.id) && (ownEmail(c, p.id) || householdMail(c, p.id)));
       if (show === "problems") return Object.keys(personProblems(c)).length > 0;
       return true;
@@ -360,6 +406,7 @@ window.Pages.contacts = {
       });
 
     function computeView() {
+      findAccountHeads();
       const words = wordsOf();
       const { sort } = state[tab];
       const sortCol = sort.key ? columnsFor().find((c) => c.key === sort.key) : null;
@@ -367,7 +414,7 @@ window.Pages.contacts = {
       const rows = [];
       const searchParts = (c) => {
         const h = householdOf(c) || {};
-        return [c.name, c.email, c.memberId, orgOf(c)?.name, c.sourceBatch, ...R.ADDRESS_FIELDS.map((f) => h[f]), ...searchableFields(c), ...searchableFields(h)];
+        return [c.name, c.email, c.memberId, coveredUnder(c), orgOf(c)?.name, c.sourceBatch, ...R.ADDRESS_FIELDS.map((f) => h[f]), ...searchableFields(c), ...searchableFields(h)];
       };
       if (tab === "orgs") {
         // An organization is shown if it matches, or if one of its members
@@ -410,11 +457,33 @@ window.Pages.contacts = {
       }
       const isPinned = (g) => g.some((c) => pinnedSet.has(c.id));
       shown = [...shown.filter(isPinned), ...shown.filter((g) => !isPinned(g))];
+      const birthField = contactField("birth date");
+      const roleField = contactField("role");
       for (const g of shown) {
         const groupStart = rows.length;
-        g.forEach((c, indexInGroup) => rows.push({ id: c.id, groupStart, groupSize: g.length, indexInGroup }));
+        const ordered = byAccount(g, !sortCol || sortCol.group, roleField, birthField);
+        ordered.forEach((c, indexInGroup) => {
+          const newAccount = indexInGroup > 0 && accountKey(c) !== accountKey(ordered[indexInGroup - 1]);
+          rows.push({ id: c.id, groupStart, groupSize: g.length, indexInGroup, className: newAccount ? "account-start" : "" });
+        });
       }
       return rows;
+    }
+
+    // Everyone at one address, each member account's people together, the
+    // accounts in the order they first come. With no sort chosen (or one on
+    // the address), an account's head comes first, then the spouse, then the
+    // children oldest first; otherwise the sort's order is kept within it.
+    const accountKey = (c) => (c.fundTrackGroupId ? `ft:${c.fundTrackGroupId}` : "");
+    function byAccount(group, usualOrder, roleField, birthField) {
+      const accounts = new Map();
+      for (const c of group) (accounts.get(accountKey(c)) || accounts.set(accountKey(c), []).get(accountKey(c))).push(c);
+      if (accounts.size === 1 && !usualOrder) return group;
+      const usual = (a, b) =>
+        Number(!a.memberId) - Number(!b.memberId) ||
+        ROLE_ORDER(fieldText(a, roleField)) - ROLE_ORDER(fieldText(b, roleField)) ||
+        (fieldText(a, birthField) || "9").localeCompare(fieldText(b, birthField) || "9");
+      return [...accounts.values()].flatMap((people) => (usualOrder && people.length > 1 && people[0].fundTrackGroupId ? [...people].sort(usual) : people));
     }
 
     // ---- summary ----
@@ -448,9 +517,11 @@ window.Pages.contacts = {
         const shared = [...memberCount.values()].filter((n) => n > 1).length;
         const none = contacts.filter((c) => !publications.some((p) => getsAny(c, p.id))).length;
         const problems = contacts.filter((c) => Object.keys(personProblems(c)).length).length;
+        const needIds = contacts.filter((c) => ownIdReason(c)).length;
         general = [
           plural(contacts.length, "person", "people"),
-          shared ? `<a href="#" data-show="households">${plural(shared, "household")} of 2 or more</a>` : "",
+          shared ? `<a href="#" data-show="households">${plural(shared, "address", "addresses")} shared by 2 or more</a>` : "",
+          needIds ? `<a href="#" data-show="ownid">${plural(needIds, "needs", "need")} their own Member ID</a>` : "",
           none ? `<a href="#" data-show="none">${none.toLocaleString()} getting nothing</a>` : "",
           problems ? `<a href="#" data-show="problems">${plural(problems, "needs", "need")} attention</a>` : "",
         ];
@@ -871,8 +942,8 @@ window.Pages.contacts = {
                   <datalist id="bulk-org-choices">${[...orgs.values()].map((o) => `<option value="${escapeHtml(o.name)}"></option>`).join("")}</datalist>
                   <button class="btn secondary" id="bulk-org-btn" type="button">Set</button>
                 </span>
-                ${chosen.length > 1 && chosen.some((c) => householdOf(c)) ? `<button class="btn secondary" id="combine-btn" type="button" title="Put these people at one address, getting one bundle">Make one household</button>` : ""}
-                ${chosen.some((c) => householdOf(c) && sharing(c.householdId)) ? `<button class="btn secondary" id="separate-btn" type="button" title="Give each of these people an address of their own">Separate</button>` : ""}`
+                ${chosen.length > 1 && chosen.some((c) => householdOf(c)) ? `<button class="btn secondary" id="combine-btn" type="button" title="Put these people at one address, getting one bundle. Their Member IDs and accounts aren't changed.">Put at one address</button>` : ""}
+                ${chosen.some((c) => householdOf(c) && sharing(c.householdId)) ? `<button class="btn secondary" id="separate-btn" type="button" title="Give each of these people an address of their own. Their Member IDs and accounts aren't changed.">Separate addresses</button>` : ""}`
               : chosenMembers
               ? `<button class="btn secondary" id="unlink-btn" type="button" title="They stay on the list, with no organization">Remove from organization</button>`
               : ""
@@ -934,8 +1005,8 @@ window.Pages.contacts = {
         const chosen = chosenPeople();
         const message =
           `Put these ${chosen.length} people at one address, getting one bundle of each newsletter?\n\n` +
-          "The most complete address among them is kept. A newsletter stays on by mail if any of them had it, with the largest number of copies.";
-        if (!(await confirmAction(message, "Make one household"))) return;
+          "The most complete address among them is kept. A newsletter stays on by mail if any of them had it, with the largest number of copies. Their Member IDs and accounts aren't changed.";
+        if (!(await confirmAction(message, "Put at one address"))) return;
         try {
           await window.api.combineHouseholds({ contactIds: chosen.map((c) => c.id) });
           toast(`${plural(chosen.length, "person", "people")} now share one address.`);
@@ -1079,9 +1150,9 @@ window.Pages.contacts = {
       qs("#sheet-help", container).innerHTML =
         tab === "orgs"
           ? "An organization's Mail and Copies are a batch for its members, sent to its address (to whoever's under Attention). Members are marked as covered (hatched), so they don't need their own copy. " +
-            "Click the arrow by a Members count to list them underneath: their rows work as on the People tab — their own Email, and their household's Mail and Copies (tinted when others live there too)."
+            "Click the arrow by a Members count to list them underneath: their rows work as on the People tab — their own Email, and their address's Mail and Copies (tinted when others live there too)."
           : "Click a cell, then type or double-click to change it; Enter and Tab move on, Esc cancels, Ctrl+Z undoes, and a block pasted from Excel fills many cells. " +
-            "Shaded cells are shared by everyone at that address. Hatched cells mean their organization gets that newsletter for them.";
+            "Shaded cells are shared by everyone at that address, and a solid line within an address separates member accounts (Member IDs). Hatched cells mean their organization gets that newsletter for them.";
       qs("#sheet-help", container).insertAdjacentHTML("beforeend", ' <span id="column-hint"></span>');
       renderColumnHint();
       undoStack.length = 0;
@@ -1114,7 +1185,7 @@ window.Pages.contacts = {
           <label>Name <input type="text" id="new-field-label" maxlength="${F.MAX_LABEL}" placeholder="e.g. Committee, Over 65, Joined" /></label>
           <label>For
             <select id="new-field-level">${levels
-              .map((l) => `<option value="${l}">${l === "contact" ? "Each person" : l === "household" ? "Each household (shared at the address)" : "Each organization"}</option>`)
+              .map((l) => `<option value="${l}">${l === "contact" ? "Each person" : l === "household" ? "Each address (shared by everyone there)" : "Each organization"}</option>`)
               .join("")}</select>
           </label>
           <label>Kind

@@ -248,7 +248,7 @@ window.Pages.import = {
     const levelWord = (appliesTo) => Fields.levelLabel(appliesTo).toLowerCase();
     const ON = { groups: { contact: "on the account's head", household: "on the head's address" } };
     const GOES = {
-      groups: "A person field goes on the account's head (the person with the Member ID), a household field on the head's address.",
+      groups: "A person field goes on the account's head (the person with the Member ID), an address field on the head's mailing address.",
       individuals: "Each person's own fields.",
       orgs: "The church's fields.",
     };
@@ -709,7 +709,7 @@ window.Pages.import = {
         ${stats.inactiveSkipped ? `<p class="hint">${plural(stats.inactiveSkipped, "inactive member")} not on the list ${stats.inactiveSkipped === 1 ? "isn't" : "aren't"} added.</p>` : ""}
         ${
           stats.householdJoins
-            ? `<p class="hint">${plural(stats.householdJoins, "person", "people")} ${stats.householdJoins === 1 ? "lives" : "live"} at an address someone else on the list already has, and will share that household: one bundle for the address.</p>`
+            ? `<p class="hint">${plural(stats.householdJoins, "person", "people")} ${stats.householdJoins === 1 ? "lives" : "live"} at an address someone else on the list already has, and will share it: one bundle for the address.</p>`
             : ""
         }
         ${
@@ -729,7 +729,7 @@ window.Pages.import = {
         }
         ${
           stats.fieldsNoAddress
-            ? `<p class="hint">${plural(stats.fieldsNoAddress, "row")} had household fields but no address, so there's no household to keep them on. Those household fields are left out.</p>`
+            ? `<p class="hint">${plural(stats.fieldsNoAddress, "row")} had address fields but no address to keep them on. Those address fields are left out.</p>`
             : ""
         }
         ${

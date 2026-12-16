@@ -559,6 +559,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .sheet tr.in-group td.sel-col { box-shadow: inset 3px 0 0 var(--accent-text); }
 .sheet tr.group-more td { border-top: 1px dashed var(--border-hairline); }
 .sheet tr.group-first td { border-top: 1px solid var(--gray-400); }
+/* Within an address, the first row of another member account (Member ID). */
+.sheet tr.group-more.account-start td { border-top: 1px solid var(--gray-400); }
 .sheet td.cell-shared.cell-active { box-shadow: inset 0 0 0 1px var(--gray-400); }
 .sheet-scroll:focus .sheet td.cell-shared.cell-active { box-shadow: inset 0 0 0 2px var(--accent-text); }
 .sheet thead th.group-col { color: var(--accent-text); }

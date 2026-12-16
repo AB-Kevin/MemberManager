@@ -125,6 +125,9 @@ window.Pages.find = {
       }</section>`;
     const statusChip = (status) => (status === "Inactive" ? '<span class="chip warn">Inactive</span>' : status ? `<span class="chip">${escapeHtml(status)}</span>` : "");
 
+    // Someone past the plan's age who's still covered under another's Member ID (lib/memberAccounts.js).
+    const ownIdChip = (m) => (m.ownIdReason ? ` <span class="chip warn" title="${escapeHtml(m.ownIdReason)}">Needs own Member ID</span>` : "");
+
     function householdCard(c) {
       return `
         <div class="find-head">
@@ -141,12 +144,17 @@ window.Pages.find = {
           ${fieldBoxes(c.fields)}
         </div>
         ${c.sharing.length ? `<p class="hint">Shares its mailing address with ${c.sharing.map((s) => link("h", s.key, s.name)).join(", ")}: one bundle of each newsletter goes there.</p>` : ""}
+        ${
+          c.members.some((m) => m.ownIdReason)
+            ? `<p class="hint" style="color:var(--warn)">${plural(c.members.filter((m) => m.ownIdReason).length, "person", "people")} here should have a Member ID of their own, by the plan's age: check FundTrack.</p>`
+            : ""
+        }
         <section class="find-sec"><h2>Household (${c.members.length})</h2>
           <table class="find-table"><thead><tr><th>Name</th><th>Role</th><th>Born</th><th class="num">Age</th><th>Status</th></tr></thead>
           <tbody>${c.members
             .map(
               (m) => `<tr><td>${link("p", m.id, m.name)}</td><td>${escapeHtml(m.role)}</td><td>${escapeHtml(m.birth)}${m.birthCheck ? ' <span class="chip warn" title="This birth date can\'t be right; check it in FundTrack">Check</span>' : ""}</td>
-                <td class="num">${m.age ?? ""}</td><td>${m.status === "Inactive" ? '<span class="chip warn">Inactive</span>' : ""}</td></tr>`
+                <td class="num">${m.age ?? ""}</td><td>${m.status === "Inactive" ? '<span class="chip warn">Inactive</span>' : ""}${ownIdChip(m)}</td></tr>`
             )
             .join("")}</tbody></table></section>
         ${newsletterBlock(c.newsletters, "Gets no newsletters.")}
@@ -157,7 +165,7 @@ window.Pages.find = {
       return `
         <div class="find-head">
           <div><div class="find-kind k-p">Person</div><h2 class="find-name">${escapeHtml(c.name)} ${statusChip(c.status === "Inactive" ? "Inactive" : "")}</h2>
-            <div class="hint">${[c.role, c.memberId && `Member ID ${c.memberId}`].filter(Boolean).map(escapeHtml).join(" · ")}</div></div>
+            <div class="hint">${[c.role, c.memberId && `Member ID ${c.memberId}`, c.coveredUnder && `Covered under ${c.coveredUnder}${c.household?.head ? ` (${c.household.head})` : ""}`].filter(Boolean).map(escapeHtml).join(" · ")}${ownIdChip(c)}</div></div>
           <div class="find-acts"><button class="btn secondary" type="button" data-print-card="person">Print card…</button><button class="btn secondary" type="button" data-members="${escapeHtml(c.name)}">Show on Members page</button></div>
         </div>
         <div id="find-card-print"></div>
@@ -172,6 +180,7 @@ window.Pages.find = {
           ${fieldBoxes(c.fields)}
         </div>
         ${c.birthCheck ? '<p class="hint" style="color:var(--warn)">This birth date can\'t be right, so no age is worked out. Check it in FundTrack.</p>' : ""}
+        ${c.ownIdReason ? `<p class="hint" style="color:var(--warn)">Should have a Member ID of their own (${escapeHtml(c.ownIdReason)}). Check FundTrack.</p>` : ""}
         ${newsletterBlock(c.newsletters, "Gets no newsletters.")}
         ${detailsBlock(c.details)}`;
     }

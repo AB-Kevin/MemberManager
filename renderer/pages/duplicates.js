@@ -24,11 +24,11 @@ window.Pages.duplicates = {
 
     container.innerHTML = `
       <h1>Duplicates</h1>
-      <p class="subtitle">People who might be on the list twice, addresses that might be one household, and organizations that might be one church.
+      <p class="subtitle">People who might be on the list twice, addresses entered more than once, and organizations that might be one church.
         Matching email addresses and street addresses count most, since names often don't line up (Bob on one list, Robert on another). Nothing changes until you choose.</p>
       <h2>Possibly the same person <span class="hint" id="dup-count"></span></h2>
       <div id="dup-area"></div>
-      <h2>Same address, separate households <span class="hint" id="shared-count"></span></h2>
+      <h2>Same address, entered more than once <span class="hint" id="shared-count"></span></h2>
       <div id="shared-area"></div>
       <h2>Possibly the same organization <span class="hint" id="org-count"></span></h2>
       <div id="org-area"></div>
@@ -189,9 +189,9 @@ window.Pages.duplicates = {
               .join("")}
           </tbody>
         </table>
-        <p class="hint">As one household, the address gets one bundle of each newsletter: by mail if any of them had it, with the largest number of copies.</p>
+        <p class="hint">As one address, it gets one bundle of each newsletter: by mail if any of them had it, with the largest number of copies. Member accounts (Member IDs) aren't changed.</p>
         <div class="row">
-          <button class="btn" data-combine type="button">Make one household</button>
+          <button class="btn" data-combine type="button">Make one address</button>
           <button class="btn secondary" data-keep type="button">Keep separate</button>
         </div>
       `;
@@ -211,7 +211,7 @@ window.Pages.duplicates = {
       });
       sharedArea.appendChild(card);
     }
-    if (!review.sharedAddresses.length) sharedArea.innerHTML = `<p class="hint">Nothing to look at — every address is one household.</p>`;
+    if (!review.sharedAddresses.length) sharedArea.innerHTML = `<p class="hint">Nothing to look at — every address is entered once.</p>`;
 
     // ---- organizations ----
 

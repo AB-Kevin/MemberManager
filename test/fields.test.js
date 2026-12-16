@@ -81,7 +81,7 @@ test("fields are importable targets, listed under Fields", () => {
     targets.filter((t) => t.group === "Fields").map((t) => [t.value, t.label]),
     [
       ["field:phone", "Phone (person)"],
-      ["field:over65", "Over 65 (household)"],
+      ["field:over65", "Over 65 (address)"],
       ["field:joined", "Joined (person)"],
       ["field:district", "District (organization)"],
     ]

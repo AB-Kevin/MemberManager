@@ -328,7 +328,7 @@ function folderSummary(dir) {
       return 0;
     }
   };
-  return `${count("contacts").toLocaleString()} people, ${count("households").toLocaleString()} households and ${count("orgs").toLocaleString()} organizations`;
+  return `${count("contacts").toLocaleString()} people, ${count("households").toLocaleString()} addresses and ${count("orgs").toLocaleString()} organizations`;
 }
 
 // Shown once the window has reloaded on the new folder.
@@ -1085,7 +1085,7 @@ ipcMain.handle("find:card", async (event, k, id) => {
       .filter((x) => x.value !== "");
   };
   const pubs = model.publications;
-  const personSummary = (p) => ({ id: p.id, name: p.name, role: p.role, birth: p.birthShown, age: p.age, birthCheck: p.birthCheck, status: p.active ? "Active" : "Inactive", email: p.email, gender: p.gender });
+  const personSummary = (p) => ({ id: p.id, name: p.name, role: p.role, birth: p.birthShown, age: p.age, birthCheck: p.birthCheck, status: p.active ? "Active" : "Inactive", email: p.email, gender: p.gender, coveredUnder: p.coveredUnder, ownIdReason: p.ownIdReason });
   if (k === "h") {
     const h = model.byHousehold.get(id);
     if (!h) return null;
@@ -1142,7 +1142,7 @@ ipcMain.handle("find:card", async (event, k, id) => {
       ...personSummary(p),
       memberId: p.memberId,
       phone: p.phone || p.household?.phone || "",
-      household: p.household ? { key: p.household.key, name: p.household.name } : null,
+      household: p.household ? { key: p.household.key, name: p.household.name, head: p.household.head } : null,
       address: p.household ? [p.household.addressLine1, p.household.addressLine2, [p.household.city, [p.household.state, p.household.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean) : [],
       church: church(p.orgId),
       newsletters,
@@ -2520,7 +2520,7 @@ ipcMain.handle("fields:to-people", async (event, id, options = {}) => {
   const fields = store.list("fields");
   const field = fields.find((f) => f.id === id);
   if (!field) throw new Error("That field is no longer there.");
-  if (field.appliesTo !== "household") throw new Error(`${field.label} isn't a household field.`);
+  if (field.appliesTo !== "household") throw new Error(`${field.label} isn't an address field.`);
   Fields.cleanDefinition({ ...field, appliesTo: "contact" }, fields, id); // a person field of the same name already?
   const { people, stranded } = Fields.householdToPeople(id, store.list("households"), store.list("contacts"), { onlyMembers: !!options.onlyMembers });
   const now = new Date().toISOString();
