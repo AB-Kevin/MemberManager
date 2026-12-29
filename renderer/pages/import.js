@@ -202,10 +202,17 @@ window.Pages.import = {
             : ""
         }
         <p class="hint">Plans: ${p.plans.map((x) => `${escapeHtml(x.name)} (${x.count.toLocaleString()})`).join(", ")}.</p>
+        ${
+          !p.found.orgs
+            ? `<p class="hint" style="color:var(--warn)">There's no MemberOrganizations export, so the churches' details aren't updated, and church contacts and addresses aren't read.</p>`
+            : (p.found.contacts ? "" : `<p class="hint" style="color:var(--warn)">There's no MemberOrganizationContacts export, so churches keep the contacts they have.</p>`) +
+              (p.found.addresses ? "" : `<p class="hint" style="color:var(--warn)">There's no MemberOrganizationAddresses export, so no church addresses are filled in.</p>`)
+        }
         ${fundTrackFieldsHtml(p.fieldMap)}
         <div class="row"><button class="btn" id="ft-commit" type="button">Bring it in</button></div>`;
-      const remap = qs("#ft-remap", area);
-      remap?.addEventListener("toggle", () => (remapOpen = remap.open));
+      qsa("[data-ft-rest]", area).forEach((rest) =>
+        rest.addEventListener("toggle", () => (rest.open ? restOpen.add(rest.dataset.ftRest) : restOpen.delete(rest.dataset.ftRest)))
+      );
       const remapTo = async (table, header, fieldId) => {
         qsa("[data-ft-map], [data-ft-reset]", area).forEach((el) => (el.disabled = true));
         try {
@@ -241,26 +248,24 @@ window.Pages.import = {
         }
       });
     }
-    // Which fields the exports' columns fill. A column goes into the field
-    // with its name unless another was chosen here; the full list of columns
-    // is folded away under "Remap fields", since there are dozens.
-    let remapOpen = false;
+    // What the exports' columns are used for: the ones that identify or
+    // connect records or fill something built in (lib/fundTrack.js, USES),
+    // and the ones that go into fields. A column goes into the field with its
+    // name unless another was chosen here; each table's other columns are
+    // folded away below it, since there are dozens.
+    const restOpen = new Set(); // the tables whose other columns are showing
+    const USE_KINDS = { id: "Identifies", link: "Connects", rule: "Decides", data: "Fills" };
     const levelWord = (appliesTo) => Fields.levelLabel(appliesTo).toLowerCase();
-    const ON = { groups: { contact: "on the account's head", household: "on the head's address" } };
     const GOES = {
       groups: "A person field goes on the account's head (the person with the Member ID), an address field on the head's mailing address.",
       individuals: "Each person's own fields.",
       orgs: "The church's fields.",
+      contacts: "Goes with the churches. Its columns have set uses, and can't be sent to fields.",
+      addresses: "Goes with the churches. Its columns have set uses, and can't be sent to fields.",
     };
     function fundTrackFieldsHtml(map) {
       if (!map) return "";
       const fieldOf = (t, id) => t.fields.find((f) => f.id === id);
-      const filled = map.tables.flatMap((t) =>
-        t.columns.filter((c) => c.fieldId && fieldOf(t, c.fieldId)).map((c) => {
-          const f = fieldOf(t, c.fieldId);
-          return `${escapeHtml(f.label)} ← ${escapeHtml(t.name)} ${escapeHtml(c.header)}${t.table === "groups" ? ` <span class="hint">(${ON.groups[f.appliesTo]})</span>` : ""}`;
-        })
-      );
       const unreadable = map.tables.flatMap((t) =>
         t.unreadable.map((u) => {
           const f = fieldOf(t, u.fieldId);
@@ -270,46 +275,61 @@ window.Pages.import = {
         })
       );
       const option = (f, selected) => `<option value="${escapeHtml(f.id)}" ${selected ? "selected" : ""}>${escapeHtml(f.label)} (${escapeHtml(levelWord(f.appliesTo))})</option>`;
-      const tableHtml = (t) => `
+      const examples = (samples) => `<td class="hint">${(samples || []).map(escapeHtml).join(" · ") || "(blank)"}</td>`;
+      const columnRow = (t, c) => `<tr class="${c.fieldId ? "ft-mapped" : ""}">
+          <td>${escapeHtml(c.header)}</td>
+          <td>${c.fieldId ? `<span class="ft-kind">Field</span>` : ""}<select data-ft-map="${t.table}" data-header="${escapeHtml(c.header)}" aria-label="Field for ${escapeHtml(c.header)}">
+              <option value="" ${c.fieldId ? "" : "selected"}>Not into a field</option>
+              ${t.fields.map((f) => option(f, f.id === c.fieldId)).join("")}
+            </select>
+            ${
+              c.chosen
+                ? `<a href="#" class="ft-reset" data-ft-reset="${t.table}" data-header="${escapeHtml(c.header)}" title="Forget this choice; go by the column's name again">Match by name</a>`
+                : c.fieldId
+                ? `<span class="hint">same name</span>`
+                : ""
+            }</td>
+          ${examples(c.samples)}
+        </tr>`;
+      const useRow = (u) => `<tr class="ft-mapped">
+          <td>${u.headers.map(escapeHtml).join(", ")}</td>
+          <td class="ft-use"><span class="ft-kind">${USE_KINDS[u.kind]}</span>${escapeHtml(u.use)}</td>
+          ${examples(u.samples)}
+        </tr>`;
+      const rows = (html) => `<table class="mapping-table">
+          <thead><tr><th>Column</th><th>How it's used</th><th>Examples</th></tr></thead>
+          <tbody>${html}</tbody>
+        </table>`;
+      const tableHtml = (t) => {
+        const mapped = t.columns.filter((c) => c.fieldId);
+        const others = t.columns.filter((c) => !c.fieldId);
+        const count = others.length + t.notUsed.length;
+        return `
         <h3>${escapeHtml(t.name)}</h3>
         <p class="hint">${GOES[t.table] || ""}</p>
-        <table class="mapping-table">
-          <thead><tr><th>Column</th><th>Goes into</th><th>Examples</th></tr></thead>
-          <tbody>${t.columns
-            .map(
-              (c) => `<tr class="${c.fieldId ? "ft-mapped" : ""}">
-                <td>${escapeHtml(c.header)}</td>
-                <td><select data-ft-map="${t.table}" data-header="${escapeHtml(c.header)}" aria-label="Field for ${escapeHtml(c.header)}">
-                    <option value="" ${c.fieldId ? "" : "selected"}>Not into a field</option>
-                    ${t.fields.map((f) => option(f, f.id === c.fieldId)).join("")}
-                  </select>
-                  ${
-                    c.chosen
-                      ? `<a href="#" class="ft-reset" data-ft-reset="${t.table}" data-header="${escapeHtml(c.header)}" title="Forget this choice; go by the column's name again">Match by name</a>`
-                      : c.fieldId
-                      ? `<span class="hint">same name</span>`
-                      : ""
-                  }</td>
-                <td class="hint">${(c.samples || []).map(escapeHtml).join(" · ") || "(blank)"}</td>
-              </tr>`
-            )
-            .join("")}</tbody>
-        </table>`;
+        ${rows(t.uses.map(useRow).join("") + mapped.map((c) => columnRow(t, c)).join(""))}
+        ${
+          count
+            ? `<details class="ft-rest" data-ft-rest="${t.table}" ${restOpen.has(t.table) ? "open" : ""}>
+                <summary>${others.length ? `Show ${plural(count, "column")} not going into a field` : `Show ${plural(count, "column")} not used`}</summary>
+                ${others.length ? `<p class="hint">Still kept as FundTrack details, for Find and Lists.</p>${rows(others.map((c) => columnRow(t, c)).join(""))}` : ""}
+                ${t.notUsed.length ? `<p class="hint"><strong>Never brought in:</strong> ${t.notUsed.map(escapeHtml).join(", ")}</p>` : ""}
+              </details>`
+            : ""
+        }`;
+      };
       return `
         <div class="ft-fields">
-          <p class="hint"><strong>Fields filled:</strong> ${filled.length ? filled.join("; ") : "none — no column has the name of one of your fields."}</p>
           ${unreadable.length ? `<ul class="preview-notes">${unreadable.join("")}</ul>` : ""}
+          <h2>Columns used</h2>
+          <p class="hint">What each export's columns do. A column goes into the field with the same name, unless you choose another here; your choices are kept for next time.
+            To send another column to a field, open the rest of its table's columns. Add a field on the Fields page to bring a column in as one.</p>
           ${
             map.unfilled.length
-              ? `<p class="hint">No column fills ${map.unfilled.map((f) => `${escapeHtml(f.label)} (${escapeHtml(levelWord(f.appliesTo))})`).join(", ")}. Choose one under Remap fields if FundTrack has it.</p>`
+              ? `<p class="hint">No column fills ${map.unfilled.map((f) => `${escapeHtml(f.label)} (${escapeHtml(levelWord(f.appliesTo))})`).join(", ")}. Choose one below if FundTrack has it.</p>`
               : ""
           }
-          <details class="ft-remap" id="ft-remap" ${remapOpen ? "open" : ""}>
-            <summary>Remap fields</summary>
-            <p class="hint">Each column goes into the field with the same name, unless you choose another here. Your choices are kept for next time.
-              A column not into a field is still kept as a FundTrack detail, for Find and Lists. Add a field on the Fields page to bring a column in as one.</p>
-            ${map.tables.map(tableHtml).join("")}
-          </details>
+          ${map.tables.map(tableHtml).join("")}
         </div>`;
     }
 

@@ -1738,21 +1738,38 @@ function fundTrackHouseholdImport(groups, columns, fields, plan, publications) {
   };
 }
 
-// For the Import page's "Remap fields": each table's columns, where they go
-// and a few of their values; the fields no column fills; and the values that
-// don't fit their field.
+// For the Import page's "Columns used": what the import does with each
+// table's columns, the fields they go into and a few of their values; the
+// fields no column fills; and the values that don't fit their field. Church
+// contacts and addresses fill no fields, and are only read with the churches.
 function fundTrackFieldMap(data, columns, fields) {
   const byId = new Map(fields.map((f) => [f.id, f]));
   const brief = (f) => ({ id: f.id, label: f.label, appliesTo: f.appliesTo, type: f.type });
   const tables = Object.keys(fundTrack.FIELD_LEVELS).filter((table) => data[table].headers.length);
+  const churchTables = data.orgs.headers.length ? ["contacts", "addresses"].filter((table) => data[table].headers.length) : [];
+  // A use of several columns (an address) has them together, from the first rows with any.
+  const together = (rows, headers) => {
+    const found = [];
+    for (const row of rows) {
+      const value = headers.map((h) => String(row[h] ?? "").trim()).filter(Boolean).join(", ");
+      if (value) found.push(value);
+      if (found.length >= 2) break;
+    }
+    return found;
+  };
+  const usesOf = (table) => {
+    const { uses, notUsed } = fundTrack.tableUses(table, data[table].headers, columns[table]);
+    return { uses: uses.map((u) => ({ ...u, samples: together(data[table].rows, u.headers) })), notUsed };
+  };
   const filled = new Set(tables.flatMap((table) => columns[table].map((c) => c.fieldId).filter(Boolean)));
   return {
-    tables: tables.map((table) => ({
+    tables: [...tables, ...churchTables].map((table) => ({
       table,
       name: FUNDTRACK_TABLE_NAMES[table],
-      columns: columns[table].map((c) => ({ ...c, samples: listImport.sampleValues(data[table].rows, c.header, 3) })),
+      ...usesOf(table),
+      columns: (columns[table] || []).map((c) => ({ ...c, samples: listImport.sampleValues(data[table].rows, c.header, 3) })),
       fields: fundTrack.fieldsFor(table, fields).map(brief),
-      unreadable: fundTrack.unreadableValues(data[table].rows, columns[table], byId),
+      unreadable: fundTrack.unreadableValues(data[table].rows, columns[table] || [], byId),
     })),
     unfilled: fields.filter((f) => !filled.has(f.id) && tables.some((t) => fundTrack.FIELD_LEVELS[t].includes(f.appliesTo))).map(brief),
   };
@@ -1863,7 +1880,7 @@ ipcMain.handle("fundtrack:commit", async () => {
 
   // 4. The churches.
   list = loadList();
-  const orgs = fundTrack.planOrgs(data.orgs.rows, data.contacts.rows, data.addresses.rows, list.orgs, columns.orgs, fields, {
+  const orgs = fundTrack.planOrgs(data.orgs.rows, data.status.found.contacts ? data.contacts.rows : null, data.addresses.rows, list.orgs, columns.orgs, fields, {
     sourceBatch: batch,
     merged: listImport.mergedOrgs(store.list("retired"), list.orgs),
   });

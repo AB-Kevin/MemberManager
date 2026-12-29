@@ -177,6 +177,27 @@ test("churches: matched by id or name, contacts and blanks filled in, and a chur
   assert.deepEqual(plan.inserts.map((o) => o.name), ["Pine Hill"], "an inactive church new to the list isn't added");
 });
 
+test("with no contacts export, churches keep the contacts they have; an export without theirs clears them", () => {
+  const orgs = [{ id: "o1", name: "Pine Hill", fundTrackId: "U1", fundTrack: {}, fields: {}, contacts: [{ name: "Eli Peachey", type: "", phone: "", email: "" }] }];
+  const rows = [{ MemberOrganizationUID: "U1", OrganizationName: "Pine Hill" }];
+  assert.deepEqual(ft.planOrgs(rows, null, [], orgs, [], []).updates, []);
+  assert.deepEqual(ft.planOrgs(rows, [], [], orgs, [], []).updates, [{ id: "o1", patch: { contacts: [] } }]);
+});
+
+test("what each table's columns are used for, and the ones never brought in", () => {
+  const contacts = ft.tableUses("contacts", ["MemberOrganizationContactUID", "MemberOrganizationUID", "FirstName", "LastName", "Notes"]);
+  assert.deepEqual(contacts.uses.map((u) => [u.kind, u.headers]), [["link", ["MemberOrganizationUID"]], ["data", ["FirstName", "LastName"]]]);
+  assert.deepEqual(contacts.notUsed, ["MemberOrganizationContactUID", "Notes"]);
+
+  const headers = ["MemberGroupUID", "GroupCode", "householdName", "Notes", "Last4SSN"];
+  const fields = [{ id: "n", label: "Household name", appliesTo: "contact", type: "text" }];
+  const uses = (columns) => ft.tableUses("groups", headers, columns);
+  const plain = uses(ft.fieldColumns("groups", headers, []));
+  assert.deepEqual(plain.uses.map((u) => u.headers[0]), ["GroupCode", "MemberGroupUID", "householdName"]);
+  assert.deepEqual(plain.notUsed, ["Last4SSN"], "a column kept as a detail isn't one never brought in");
+  assert.ok(!uses(ft.fieldColumns("groups", headers, fields)).uses.some((u) => u.headers.includes("householdName")), "sent to a field, it no longer names the household");
+});
+
 test("a church merged into another isn't brought back by the next import", () => {
   const { mergedOrgs, planImport } = require("../lib/listImport");
   // FundTrack keeps Beacon of Light twice; the office merged "BEACON OF LIGHT"
